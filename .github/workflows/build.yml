@@ -1,0 +1,44 @@
+name: Build Watch APK
+
+on: [push, workflow_dispatch]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Locate project
+        run: |
+          P=$(find . -name settings.gradle -print -quit)
+          if [ -z "$P" ]; then
+            Z=$(find . -iname '*OneUpload.zip' -print -quit)
+            test -n "$Z"
+            unzip -o "$Z" -d extracted
+            P=$(find extracted -name settings.gradle -print -quit)
+          fi
+          test -n "$P"
+          echo "PROJECT_DIR=$(dirname "$P")" >> "$GITHUB_ENV"
+
+      - name: Install Android SDK
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build APK
+        run: gradle -p "$PROJECT_DIR" :app:assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: micro-gesture-v6-debug
+          path: '**/build/outputs/apk/debug/*.apk'
+          if-no-files-found: error
